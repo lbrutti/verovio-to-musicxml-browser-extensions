@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="ui.css">
+  <style>
+    body { width: 290px; padding: 14px; margin: 0; }
+    h1 { font-size: 14px; margin: 0 0 10px; }
+    button { width: 100%; margin-bottom: 8px; }
+    #msg { min-height: 1em; margin: 4px 0 8px; }
+  </style>
+</head>
+<body>
+  <h1>Verovio SVG → MusicXML</h1>
+  <button id="pick" class="primary" disabled>Pick a score on the page</button>
+  <button id="all" disabled>Convert all Verovio pages</button>
+  <p id="msg" class="muted"></p>
+  <p class="muted small">Shortcut: <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd></p>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
