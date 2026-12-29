@@ -1,0 +1,95 @@
+# Push a tag such as v1.0.1 (matching "version" in extension/manifest.json) to publish a
+# GitHub Release with the Chrome zip and the Mozilla-signed Firefox add-on.
+#
+# Repository secrets, from https://addons.mozilla.org/developers/addon/api/key/
+#   MOZILLA_ADDONS_API_KEY     "JWT issuer"  (looks like user:12345:67)
+#   MOZILLA_ADDONS_API_SECRET  "JWT secret"  (long hexadecimal string)
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+env:
+  WEB_EXT_VERSION: 10.10.0
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # Mozilla signs each version number only once, so catch mistakes before signing.
+      - name: Check version, files and secrets
+        env:
+          API_KEY: ${{ secrets.MOZILLA_ADDONS_API_KEY }}
+          API_SECRET: ${{ secrets.MOZILLA_ADDONS_API_SECRET }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          version=$(jq -r .version extension/manifest.json)
+          [ "$GITHUB_REF_NAME" = "v$version" ] || fail "Tag $GITHUB_REF_NAME does not match manifest version $version."
+          for f in SaxonJS2.rt.js LICENSE.txt; do
+            [ -s "extension/lib/$f" ] || fail "extension/lib/$f is missing."
+          done
+          [ -n "$API_KEY" ] || fail "Secret MOZILLA_ADDONS_API_KEY is not set."
+          [ -n "$API_SECRET" ] || fail "Secret MOZILLA_ADDONS_API_SECRET is not set."
+          case "$API_KEY" in
+            user:*) ;;
+            *) fail "MOZILLA_ADDONS_API_KEY must be the JWT issuer (user:...), not the JWT secret." ;;
+          esac
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Install web-ext
+        run: npm install --global "web-ext@$WEB_EXT_VERSION"
+
+      - name: Lint
+        run: web-ext lint --source-dir=extension
+
+      - name: Build the Chrome zip
+        run: |
+          mkdir dist
+          cd extension
+          zip -r -X ../dist/verovio-musicxml-chrome.zip .
+
+      - name: Sign the Firefox add-on
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.MOZILLA_ADDONS_API_KEY }}
+          WEB_EXT_API_SECRET: ${{ secrets.MOZILLA_ADDONS_API_SECRET }}
+        run: |
+          web-ext sign --no-input --source-dir=extension --artifacts-dir=signed \
+            --channel=unlisted --approval-timeout=900000
+          mv signed/*.xpi dist/verovio-musicxml-firefox.xpi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  # Separate job: if publishing fails, "Re-run failed jobs" reuses the signed add-on.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
