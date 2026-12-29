@@ -1,8 +1,0 @@
-Put SaxonJS2.rt.js in this folder.
-
-Download SaxonJS 2 (free) from https://www.saxonica.com/download/javascript.xml,
-unzip it and copy SaxonJS2.rt.js here, then reload the extension
-(Chrome: chrome://extensions; Firefox: about:debugging, or reinstall the signed .xpi).
-
-SaxonJS is Copyright Saxonica Ltd and is distributed under the Saxonica license
-included in the download (LICENSE.txt).
