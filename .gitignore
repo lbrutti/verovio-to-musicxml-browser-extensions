@@ -2,4 +2,4 @@
 web-ext-artifacts/
 *.zip
 *.xpi
-lib/SaxonJS2.rt.js
+extension/lib/SaxonJS2.rt.js
