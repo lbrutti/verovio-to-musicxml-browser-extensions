@@ -1,0 +1,5 @@
+.DS_Store
+web-ext-artifacts/
+*.zip
+*.xpi
+lib/SaxonJS2.rt.js
